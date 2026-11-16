@@ -20,6 +20,8 @@ SelectTransは独立したオープンソースプロジェクトであり、特
 
 macOS 26とフル版Xcodeが必要です。Metal Toolchainが未導入の場合は、
 `xcodebuild -downloadComponent MetalToolchain` で取得してください。
+`.app` 作成にはPython 3.9以降も使用します。SwiftPMのリソース読み込み先を
+署名可能な `Contents/Resources` に合わせて再コンパイルし、依存パッケージのリソースも同梱します。
 `.app` 作成時に、SwiftPMが解決したMLXと同じソースからXcodeでMetalライブラリを生成・同梱します。
 初回ビルドはMLXのコンパイルに時間がかかります。
 
@@ -28,6 +30,9 @@ swift run                 # 開発中（ターミナルにログ）
 bash scripts/make-app.sh  # .app バンドル化（推奨：権限が安定）
 open SelectTrans.app
 ```
+
+リソース同梱の回帰テストは `python3 scripts/tests/test_app_resources.py` で実行できます。
+テスト用の署名済みアプリを作成し、ビルドフォルダを隠してもリソースを読み込めることを確認します。
 
 `swift run` でQwenを使う場合は、先に `.app` を作成してから同梱ライブラリを
 `.build/debug/mlx.metallib` へコピーしてください。SwiftPM単独ではMetalシェーダーを生成できません。
