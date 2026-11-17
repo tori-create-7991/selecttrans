@@ -85,7 +85,8 @@ struct GeminiModelCatalogClient: Sendable {
             // IDs become URL path components in GeminiClient, so reject anything
             // outside the API's model-ID alphabet before offering it for saving.
             guard id.range(of: "^gemini-[a-z0-9][a-z0-9._-]*$", options: .regularExpression) != nil else { return nil }
-            let specialized = ["embedding", "image", "tts", "audio", "live", "omni", "robotics", "computer-use", "research"]
+            let specialized = ["embedding", "image", "nano-banana", "tts", "audio", "live", "transcribe",
+                               "omni", "robotics", "computer-use", "research"]
             guard !specialized.contains(where: id.contains) else { return nil }
             return id
         }
