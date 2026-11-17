@@ -4,6 +4,7 @@ import KeyboardShortcuts
 
 struct SettingsView: View {
     @StateObject private var loginItems = LoginItemController()
+    @StateObject private var geminiModels = GeminiModelCatalog()
     @State private var translateModel = ModelStore.model(for: .translate)
     @State private var proofreadModel = ModelStore.model(for: .proofread)
     @State private var fastLiteralDisplay = TranslationPreferenceStore().isFastLiteralDisplayEnabled
@@ -27,6 +28,16 @@ struct SettingsView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             loginItems.refresh()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .translationSettingsDidOpen)) { _ in
+            guard engine == .gemini else { return }
+            Task { await geminiModels.refresh(apiKey: geminiKey) }
+        }
+        .task(id: engine == .gemini ? geminiKey : "") {
+            guard engine == .gemini else { return }
+            do { try await Task.sleep(for: .milliseconds(350)) }
+            catch { return }
+            await geminiModels.refresh(apiKey: geminiKey)
         }
         .task {
             await refreshFoundationModelStatus()
@@ -71,8 +82,36 @@ struct SettingsView: View {
             if engine == .gemini {
                 Section("Gemini") {
                     SecureField("API Key", text: $geminiKey)
-                    Picker("翻訳:", selection: $translateModel) { ForEach(Config.availableModels, id: \.self) { Text($0).tag($0) } }
-                    Picker("添削:", selection: $proofreadModel) { ForEach(Config.availableModels, id: \.self) { Text($0).tag($0) } }
+                    Picker("翻訳:", selection: $translateModel) {
+                        ForEach(geminiModelOptions, id: \.self) { Text(geminiModelLabel($0)).tag($0) }
+                    }
+                    Picker("添削:", selection: $proofreadModel) {
+                        ForEach(geminiModelOptions, id: \.self) { Text(geminiModelLabel($0)).tag($0) }
+                    }
+                    HStack {
+                        Button("モデル一覧を更新") {
+                            Task { await geminiModels.refresh(apiKey: geminiKey, force: true) }
+                        }
+                        .disabled(geminiModels.isLoading || geminiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        if geminiModels.isLoading { ProgressView().controlSize(.small) }
+                    }
+                    Text("設定画面を開くと、選択できるモデルの一覧を自動更新します。")
+                        .font(.caption).foregroundStyle(.secondary)
+                    if geminiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        Text("APIキーを入力すると、利用可能なモデルを取得します。")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    if let updatedAt = geminiModels.updatedAt {
+                        Text("\(geminiModels.modelIDs.count)件のモデル・更新 \(updatedAt.formatted(date: .abbreviated, time: .shortened))")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    if let message = geminiModels.errorMessage {
+                        Text(message).font(.caption).foregroundStyle(.red)
+                        if !geminiModels.modelIDs.isEmpty {
+                            Text("前回取得した一覧を表示しています。")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
                 }
             }
             Section("翻訳の表示") {
@@ -118,6 +157,17 @@ struct SettingsView: View {
                 Button("保存", action: save).keyboardShortcut(.defaultAction)
             }
         }
+    }
+
+    private var geminiModelOptions: [String] {
+        geminiModels.options(including: [translateModel, proofreadModel])
+    }
+
+    private func geminiModelLabel(_ id: String) -> String {
+        if geminiModels.updatedAt != nil, !geminiModels.modelIDs.contains(id) {
+            return "\(id)（保存済み・一覧外）"
+        }
+        return id
     }
 
     @ViewBuilder private var downloadState: some View {
@@ -177,4 +227,8 @@ struct SettingsView: View {
         let availability = await QwenMLXTranslationEngine().availability()
         qwenModelStatus = availability.isAvailable ? "利用できます" : (availability.reason ?? "利用できません")
     }
+}
+
+extension Notification.Name {
+    static let translationSettingsDidOpen = Notification.Name("SelectTrans.translationSettingsDidOpen")
 }

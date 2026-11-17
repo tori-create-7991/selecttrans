@@ -63,6 +63,12 @@ SELECTTRANS_QWEN_MODEL_PATH="/absolute/path/to/Qwen-model" \
 3. **Qwen（任意）**: 設定で保存先を選んでから「Qwenをダウンロード」を押すと、約869MBのMLXモデルを取得します。既定の保存先は `~/Library/Application Support/SelectTrans/Models/` です。取得時だけネットワークを使用し、翻訳時はローカル処理です。
 4. **Apple Foundation Models（任意）**: macOS 26、対応Mac、Apple Intelligenceを有効にすると利用できます。
 
+Geminiの翻訳・添削モデルは、設定画面を開くとAPIから一覧を自動取得します。
+新しいモデルもアプリの更新なしで選べます。「モデル一覧を更新」で手動取得もできます。
+テキスト生成向けのGeminiモデルを表示し、使用中のモデルは自動で変更しません。
+取得失敗時は前回の一覧と現在の選択を保持します。APIキーを変更した場合は別の一覧として扱い、
+一覧のキャッシュにはAPIキー自体を保存しません。
+
 ## 使い方
 
 テキスト選択 → `Control + J` → ポップアップに訳。`翻訳`/`添削` 切替、`コピー`、`Esc` で閉じる。

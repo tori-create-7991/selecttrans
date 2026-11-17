@@ -359,6 +359,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         NSApp.activate(ignoringOtherApps: true)
         translationSettingsWindow?.makeKeyAndOrderFront(nil)
+        NotificationCenter.default.post(name: .translationSettingsDidOpen, object: nil)
     }
 
     @objc private func openSpeechSettings() {
