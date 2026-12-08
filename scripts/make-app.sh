@@ -8,10 +8,15 @@ cd "$(dirname "$0")/.."
 
 echo "==> Building (release)…"
 swift build -c release
+BUILD_DIR="$(swift build -c release --show-bin-path)"
+# Native SwiftPM's accessor searches the app root, where codesign forbids
+# resources. Recompile the resource modules for Contents/Resources instead.
+python3 scripts/prepare-app-resources.py "$BUILD_DIR" .build/release.yaml SelectTrans
 
-BIN=".build/release/SelectTrans"
+BIN="$BUILD_DIR/SelectTrans"
 APP="SelectTrans.app"
 MACOS="$APP/Contents/MacOS"
+RESOURCES="$APP/Contents/Resources"
 MLX_CHECKOUT=".build/checkouts/mlx-swift"
 MLX_DERIVED_DATA=".build/mlx-xcode-derived-data"
 MLX_METALLIB="$MLX_DERIVED_DATA/Build/Products/Release/Cmlx.framework/Resources/default.metallib"
@@ -44,9 +49,22 @@ build_mlx_metal_library() {
     cp "$MLX_METALLIB" "$MACOS/mlx.metallib"
 }
 
+if [[ ! -s "$BIN" || ! -d "$BUILD_DIR/KeyboardShortcuts_KeyboardShortcuts.bundle" ]]; then
+    echo "!! SelectTrans executable or KeyboardShortcuts resources are missing."
+    exit 1
+fi
+
 rm -rf "$APP"
-mkdir -p "$MACOS"
+mkdir -p "$MACOS" "$RESOURCES"
 cp "$BIN" "$MACOS/SelectTrans"
+for bundle in "$BUILD_DIR"/*.bundle; do
+    [[ -d "$bundle" ]] || continue
+    ditto "$bundle" "$RESOURCES/$(basename "$bundle")"
+done
+if [[ ! -d "$RESOURCES/KeyboardShortcuts_KeyboardShortcuts.bundle" ]]; then
+    echo "!! KeyboardShortcuts resources were not packaged."
+    exit 1
+fi
 build_mlx_metal_library
 
 if [[ ! -s "$MACOS/mlx.metallib" ]]; then
